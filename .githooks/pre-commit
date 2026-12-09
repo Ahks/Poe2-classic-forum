@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Pre-commit secret scan. Uses gitleaks when installed, otherwise a pattern check
+# over staged additions. Bypass for a verified false positive: git commit --no-verify
+set -euo pipefail
+
+if command -v gitleaks >/dev/null 2>&1; then
+  exec gitleaks git --staged --redact --no-banner
+fi
+
+fail=0
+
+# 1. Block sensitive file names outright.
+blocked='(^|/)(\.env(\..*)?|.*\.pem|.*\.key|.*\.p12|.*\.pfx|id_(rsa|ed25519|ecdsa)(\.pub)?|credentials\..*|.*\.tfstate|\.npmrc|\.pypirc|\.netrc)$'
+allowed='(^|/)\.env\.(example|sample)$'
+while IFS= read -r -d '' f; do
+  if [[ "$f" =~ $blocked ]] && ! [[ "$f" =~ $allowed ]]; then
+    echo "pre-commit: blocked sensitive file: $f" >&2
+    fail=1
+  fi
+done < <(git diff --cached --name-only --diff-filter=ACMR -z)
+
+# 2. Scan added lines for common secret formats.
+patterns=(
+  '-----BEGIN ([A-Z]+ )?PRIVATE KEY-----'
+  'AKIA[0-9A-Z]{16}'
+  'gh[pousr]_[A-Za-z0-9]{36,}'
+  'github_pat_[A-Za-z0-9_]{60,}'
+  'sk-[A-Za-z0-9_-]{20,}'
+  'sk_live_[A-Za-z0-9]{20,}'
+  'xox[abprs]-[A-Za-z0-9-]{10,}'
+  'AIza[0-9A-Za-z_-]{35}'
+  '(postgres|postgresql|mysql|mongodb(\+srv)?|redis)://[^:/[:space:]]+:[^@[:space:]]+@'
+  '(api[_-]?key|secret|passw(or)?d|token)["'"'"']?[[:space:]]*[:=][[:space:]]*["'"'"'][^"'"'"'[:space:]]{12,}["'"'"']'
+)
+added=$(git diff --cached -U0 --no-color --diff-filter=ACMR | grep -E '^\+[^+]' || true)
+for p in "${patterns[@]}"; do
+  if hits=$(printf '%s\n' "$added" | grep -inE -e "$p"); then
+    echo "pre-commit: possible secret matching /$p/:" >&2
+    printf '%s\n' "$hits" | cut -c1-120 >&2
+    fail=1
+  fi
+done
+
+if [[ $fail -ne 0 ]]; then
+  echo "pre-commit: commit blocked. Remove the secret, or use --no-verify if it is a false positive." >&2
+  exit 1
+fi
