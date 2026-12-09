@@ -2,6 +2,10 @@
 
 All versions were created with Claude.
 
+## Unreleased
+
+- License changed from MIT to CC0 1.0 Universal (public domain dedication).
+
 ## 1.1
 
 - Comments are collapsed by default using the site's own collapse control.

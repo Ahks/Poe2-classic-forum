@@ -2,7 +2,7 @@
 // @name         PoE2 Community: classic PoE1 forum look
 // @namespace    poe2-classic-forum
 // @author       Ahks
-// @license      MIT
+// @license      CC0-1.0
 // @version      1.1
 // @description  Restyles pathofexile2.com/community to resemble the pathofexile.com/forum table layout
 // @match        https://pathofexile2.com/*

@@ -74,4 +74,4 @@ This is an unofficial fan project. It is not affiliated with or endorsed by Grin
 
 ## License
 
-[MIT](LICENSE)
+[CC0 1.0 Universal](LICENSE). The work is dedicated to the public domain; no attribution is required.
